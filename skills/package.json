@@ -1,0 +1,14 @@
+{
+  "name": "wan-ecommerce-scene",
+  "version": "1.0.0",
+  "description": "基于万相 Wan 2.7 的电商商品场景图生成工具",
+  "private": true,
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "background": "node scripts/background_gen.js",
+    "scene": "node scripts/scene_gen.js",
+    "outpaint": "node scripts/outpainting.js"
+  }
+}

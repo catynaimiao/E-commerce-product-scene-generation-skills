@@ -1,0 +1,4 @@
+# 测试目录  
+/tests
+# 输出内部部文件
+/skills/output/**
