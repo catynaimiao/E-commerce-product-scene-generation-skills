@@ -2,3 +2,6 @@
 /tests
 # 输出内部部文件
 /skills/output/**
+
+# 项目依赖
+/skills/node_modules

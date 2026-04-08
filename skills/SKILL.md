@@ -37,6 +37,12 @@ description: >-
 | 背景生成 | `scripts/background_gen.js` | 为透明底商品图生成场景背景 |
 | 场景编辑 | `scripts/scene_gen.js` | 用 prompt 将商品图融入任意场景 |
 | 画面扩展 | `scripts/outpainting.js` | 按比例或平台名扩展画布 |
+| 图片信息 | `scripts/image_info.js` | 读取图片格式、尺寸、色彩空间等元数据 |
+| 提高清晰度 | `scripts/enhance.js` | API 超分辨率 + 本地 USM 锐化两种模式 |
+| 裁剪图片 | `scripts/crop.js` | 按坐标和尺寸裁剪图片区域 |
+| 旋转图片 | `scripts/rotate.js` | 按任意角度旋转图片 |
+| 缩放图片 | `scripts/resize.js` | 按目标尺寸或比例缩放，支持多种插值算法 |
+| 格式转换 | `scripts/convert.js` | 在 PNG/JPEG/WebP/TIFF/AVIF 之间转换 |
 
 ## Agent 决策规则
 
@@ -125,3 +131,4 @@ description: >-
 - [背景生成](reference/background_generation.md) — 何时用、命令、参数
 - [场景编辑](reference/wan27_image_gen_edit.md) — 何时用、命令、参数
 - [画面扩展](reference/image_outpainting.md) — 何时用、命令、参数、平台映射表
+- [基础图像处理](reference/image_processing.md) — 裁剪、旋转、缩放、格式转换、信息查看、清晰度增强

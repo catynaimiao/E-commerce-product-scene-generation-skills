@@ -9,6 +9,15 @@
   "scripts": {
     "background": "node scripts/background_gen.js",
     "scene": "node scripts/scene_gen.js",
-    "outpaint": "node scripts/outpainting.js"
+    "outpaint": "node scripts/outpainting.js",
+    "info": "node scripts/image_info.js",
+    "enhance": "node scripts/enhance.js",
+    "crop": "node scripts/crop.js",
+    "rotate": "node scripts/rotate.js",
+    "resize": "node scripts/resize.js",
+    "convert": "node scripts/convert.js"
+  },
+  "dependencies": {
+    "sharp": "^0.34.5"
   }
 }

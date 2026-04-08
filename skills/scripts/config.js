@@ -6,12 +6,14 @@ module.exports = {
   MODEL_BACKGROUND_GEN: 'wanx-background-generation-v2',
   MODEL_SCENE_EDIT: 'wan2.7-image-pro',
   MODEL_OUTPAINTING: 'image-out-painting',
+  MODEL_IMAGE_EDIT: 'wanx2.1-imageedit',
 
   ENDPOINTS: {
     backgroundGeneration: `${API_BASE}/services/aigc/background-generation/generation`,
     sceneEditSync: `${API_BASE}/services/aigc/multimodal-generation/generation`,
     sceneEditAsync: `${API_BASE}/services/aigc/image-generation/generation`,
     outpainting: `${API_BASE}/services/aigc/image2image/out-painting`,
+    imageEdit: `${API_BASE}/services/aigc/image2image/image-synthesis`,
     tasks: `${API_BASE}/tasks`,
     uploads: `${API_BASE}/uploads`,
   },
