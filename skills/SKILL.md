@@ -1,131 +1,104 @@
-﻿---
-name: skills
+---
+name: E-commerce product scene generation
 description: >-
-  Orchestrate e-commerce product scene generation with Wan 2.7 and related
-  Alibaba Cloud image capabilities. The agent should normalize inputs first:
-  upload local files to Alibaba Cloud OSS, convert unsupported formats to JPG/PNG,
-  and require transparent PNG when background replacement must preserve clean
-  edges. Triggers: product photo, scene generation, background replacement,
-  e-commerce detail page, product image, outpainting, platform resize,
-  background removal, transparent PNG, OSS upload, 商品场景, 电商详情页,
-  背景生成, 场景编辑, 画面扩展, 背景擦除, 透明底, OSS 上传.
-  Does NOT handle: video generation, 3D model creation, logo/text overlay,
-  batch CSV import, or generic prompt-writing advice.
+  E-commerce product scene generation with Wan 2.7 and Alibaba Cloud image APIs.
+  Normalize inputs (upload to OSS, convert formats, require transparent PNG for
+  background replacement), then generate scenes, replace backgrounds, outpaint for
+  platform sizes, and perform basic image processing.
+  Triggers: product photo, scene generation, background replacement, outpainting,
+  platform resize, 商品场景, 电商详情页, 背景生成, 场景编辑, 画面扩展, 透明底.
+  Does NOT handle: video, 3D, text overlay, batch CSV, prompt advice.
 ---
 
 # 商品场景大片 — 电商详情页生成
 
-基于万相 Wan 2.7 API 与相关阿里云图像能力，将一张商品图转化为多平台电商场景图。
+基于万相 Wan 2.7 API 与阿里云图像能力，将商品图转化为多平台电商场景图。
 
-这个 Skill 面向 AI Agent，不只是“调用某个脚本”，而是要先判断输入状态，再决定是否做预处理、调用哪条生成链路，以及是否补做平台适配。
+## 安装与环境检测
 
-## Agent 目标
+Agent 在首次执行任务前，**必须**按以下顺序检测环境，任一步骤失败则中止并提示用户：
 
-当用户给出商品图、场景需求或平台尺寸时，Agent 应按以下优先级完成任务：
+### 1. 检测 Node.js 版本
 
-1. 先把输入处理正确，再调用模型
-2. 优先保留商品主体与边缘质量
-3. 在生成完成后再做平台尺寸适配
-4. 输出本地结果路径，保持 JSON Lines 兼容
+```bash
+node -v   # 要求 >= 18.0.0（脚本依赖内置 fetch）
+```
 
-## 能力编排
+若未安装或版本过低，提示用户安装 Node.js 18+。
 
-| 能力 | 方式 | 说明 |
-| ---- | ---- | ---- |
-| 本地图片上传 | `scripts/utils.js` | 本地文件先上传到阿里云 OSS，统一为 `oss://` 引用 |
-| 输入预处理 | 参考流程 | 做格式转换、透明 PNG 判断、背景擦除决策 |
-| 背景生成 | `scripts/background_gen.js` | 为透明底商品图生成场景背景 |
-| 场景编辑 | `scripts/scene_gen.js` | 用 prompt 将商品图融入任意场景 |
-| 画面扩展 | `scripts/outpainting.js` | 按比例或平台名扩展画布 |
-| 图片信息 | `scripts/image_info.js` | 读取图片格式、尺寸、色彩空间等元数据 |
-| 提高清晰度 | `scripts/enhance.js` | API 超分辨率 + 本地 USM 锐化两种模式 |
-| 裁剪图片 | `scripts/crop.js` | 按坐标和尺寸裁剪图片区域 |
-| 旋转图片 | `scripts/rotate.js` | 按任意角度旋转图片 |
-| 缩放图片 | `scripts/resize.js` | 按目标尺寸或比例缩放，支持多种插值算法 |
-| 格式转换 | `scripts/convert.js` | 在 PNG/JPEG/WebP/TIFF/AVIF 之间转换 |
+### 2. 检测 API Key
 
-## Agent 决策规则
+```bash
+echo $DASHSCOPE_API_KEY   # PowerShell: $env:DASHSCOPE_API_KEY
+```
 
-1. 如果输入是本地文件，直接把路径交给仓库脚本即可；脚本内部会先上传到阿里云 OSS。
-2. 如果输入已经是 HTTP/HTTPS 或 `oss://`，直接复用，不要重复上传。
-3. 如果用户要求“只换背景”“保留商品边缘干净”“做透明底商品图”，先判断是否已有透明 PNG。
-4. 只有在商品图已经是透明 PNG 时，才优先使用 `background_gen.js`。
-5. 如果商品图不是透明底，但用户接受整体编辑，可使用 `scene_gen.js`。
-6. 如果商品图不是透明底，但用户要求精确换背景，应先做背景擦除得到透明 PNG，再使用 `background_gen.js`。
-7. 图片格式不合适时，先转成 JPG 或 PNG；涉及透明通道时必须保留 PNG。
-8. 平台适配放在最后一步，用 `outpainting.js` 做扩图，不把扩图当成换背景工具。
+若为空，提示用户设置环境变量 `DASHSCOPE_API_KEY`（从 [DashScope 控制台](https://dashscope.console.aliyun.com/) 获取）。
+
+### 3. 安装依赖
+
+```bash
+cd skills && npm install
+```
+
+依赖 `sharp` 用于本地图像处理；若安装失败，检查网络或 Node.js 版本。
+
+### 4. 验证（可选）
+
+```bash
+node scripts/image_info.js --input <任意本地图片路径>
+```
+
+能正常输出图片元信息即说明环境就绪。
+
+## 能力一览
+
+| 脚本 | 用途 |
+| ---- | ---- |
+| `background_gen.js` | 为**透明底** PNG 生成场景背景 |
+| `scene_gen.js` | 用 prompt 将商品图融入场景（整体编辑） |
+| `outpainting.js` | 按比例 / 平台名扩展画布 |
+| `image_info.js` | 读取图片格式、尺寸等元数据 |
+| `enhance.js` | 超分辨率 / USM 锐化 |
+| `crop.js` / `rotate.js` / `resize.js` / `convert.js` | 裁剪、旋转、缩放、格式转换 |
+| `utils.js` | 本地文件上传 OSS、异步任务轮询、下载 |
+
+## 决策规则
+
+1. **输入归一化**：本地文件直接传给脚本（内部自动上传 OSS）；HTTP/HTTPS/`oss://` 直接复用。
+2. **格式预处理**：HEIC/TIFF/GIF/BMP 等先用 `convert.js` 转为 JPG/PNG；需要透明通道时必须保留 PNG。
+3. **链路选择**：
+   - 商品图已是透明 PNG → `background_gen.js`
+   - 非透明底但接受整体编辑 → `scene_gen.js`
+   - 非透明底但要求精确换背景 → 先做背景擦除得到透明 PNG（当前仓库无擦除脚本，需引导用户提供透明底图，或退化为 `scene_gen.js`）
+4. **平台适配**：生成完成后最后一步用 `outpainting.js` 适配尺寸，不要用扩图代替换背景。
 
 ## 典型工作流
 
-1. 用户提供商品图（URL、`oss://` 或本地路径）+ 场景描述 + 目标平台
-2. 如果是本地文件，先交由脚本上传到阿里云 OSS
-3. 检查输入格式：不合适时先转 JPG/PNG；需要透明边缘时保留 PNG
-4. 如果用户要求只换背景，且商品图不是透明 PNG，先做背景擦除
-5. 透明底商品图 → 调用 `background_gen.js` 生成背景
-6. 非透明商品图或接受整体编辑 → 调用 `scene_gen.js` 编辑场景
-7. 对生成结果调用 `outpainting.js` 适配目标平台尺寸
+```
+输入(本地/URL) → 格式检查 → [透明底?]
+                              ├─ 是 → background_gen.js
+                              └─ 否 → scene_gen.js
+                                       ↓
+                              outpainting.js (平台适配)
+```
 
-## 输入预处理要求
+## 信息不全时的问询项
 
-### 本地文件
-
-- 本地图片统一先上传到阿里云 OSS，再作为远端图片引用参与生成
-- Agent 不需要手工拼接 OSS 地址，直接调用仓库脚本即可
-- 如果需要单独说明流程，参考 [输入预处理](reference/input_preprocessing.md)
-
-### 格式转换
-
-- 优先使用静态 JPG 或 PNG
-- 当用户提供 HEIC、TIFF、GIF、BMP 或其他非常见格式时，先转为 JPG 或 PNG
-- 当任务需要透明边缘、抠图后换背景时，必须使用透明 PNG
-
-### 背景擦除
-
-- 这个仓库当前没有独立的“背景擦除”脚本
-- 但 Agent 应把背景擦除视为背景生成前的标准预处理步骤之一
-- 如果用户提供的不是透明 PNG，且要求精确换背景，应先调用官方相关能力生成透明 PNG，或者要求用户提供透明底图
-- 若无法完成背景擦除，再明确告知会退化为 `scene_gen.js` 的整体场景编辑方案
-
-## 建议问询项
-
-当用户信息不全时，Agent 优先补齐以下字段：
-
-1. 商品图来源：URL、`oss://`，还是本地路径
-2. 商品图是否已经是透明底 PNG
-3. 目标是“只换背景”还是“允许整体场景重绘”
+1. 商品图来源（URL / `oss://` / 本地路径）
+2. 是否已是透明底 PNG
+3. "只换背景" 还是 "允许整体场景重绘"
 4. 目标平台或宽高比
-5. 需要几张候选图
+5. 候选图数量
 
-## 前置条件
+## 输出格式
 
-- 环境变量 `DASHSCOPE_API_KEY` 已设置
-- Node.js >= 18（使用内置 fetch）；在 `skills/` 目录下运行 `npm install`
-- 图片输入支持 HTTP/HTTPS URL、`oss://` 引用或本地文件路径
-- 本地文件会自动上传到阿里云 OSS 后再参与模型调用
+所有脚本以 JSON Lines 输出：成功 `{"file": "/path/to/image.png"}`，失败 `{"error": "描述"}`。
 
-## 脚本输出格式
+## 不支持
 
-所有脚本以 JSON Lines 输出结果，每行一个文件:
-
-`{"file": "/absolute/path/to/image.png"}`
-
-错误时输出:
-
-`{"error": "错误描述"}`
-
-## 不做的事情
-
-- **不做** 视频生成或视频编辑
-- **不做** 3D 模型渲染
-- **不做** 文字/水印叠加
-- **不做** 批量 CSV 导入
-- **不做** prompt 模板推荐
-
-说明：背景擦除、格式转换属于进入本 Skill 主流程之前的预处理决策。Agent 应识别并引导，但当前仓库只直接提供场景生成、背景生成和画面扩展脚本。
+视频生成/编辑 · 3D 模型 · 文字水印叠加 · 批量 CSV 导入 · prompt 模板推荐
 
 ## 参考文档
-
-详细 API 参数和使用时机见 `reference/` 目录:
 
 - [输入预处理](reference/input_preprocessing.md) — OSS 上传、格式转换、背景擦除决策
 - [背景生成](reference/background_generation.md) — 何时用、命令、参数
